@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>word simp v1.2 — 英語学習SPA</title>
+  <meta name="description" content="単語の手入力/一括追加・品詞/定義オートフィル・類義語/対義語・SRS・4択/リスニング・文章抽出・タグ/フィルタ・進捗ダッシュボード。"/>
+  <style>
+    :root{ --bg:#0b0e1a; --bg-soft:#0f1429; --card:#11152b; --acc:#7cdbff; --acc2:#b388ff; --muted:#a0a6c0; --ok:#49d39a; --warn:#ffb86b; --bad:#ff6b6b; --radius:16px; }
+    @media (prefers-color-scheme: light){ :root{--bg:#f6f7fb; --bg-soft:#eef1fb; --card:#fff; --acc:#007aff; --acc2:#7b61ff; --muted:#5b6378} body{color:#0b1221} }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0; font:15px/1.5 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; background:radial-gradient(1200px 600px at 20% -10%, color-mix(in oklab,var(--acc) 6%,transparent), transparent), radial-gradient(1200px 600px at 80% -10%, color-mix(in oklab,var(--acc2) 8%,transparent), transparent), linear-gradient(180deg,var(--bg) 0%, var(--bg-soft) 100%); color:#e7ecff; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility}
+    a{color:var(--acc); text-decoration:none}
+    button,input,select,textarea{font:inherit; color:inherit}
+    .container{max-width:1200px; margin:0 auto; padding:24px}
+
+    .hero{position:relative; border-radius:calc(var(--radius)*1.3); padding:28px 20px 18px; overflow:hidden; background:linear-gradient(180deg, color-mix(in oklab, var(--card) 88%, black) 0%, var(--card) 100%); box-shadow:0 10px 30px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.25)}
+    .hero::before{content:""; position:absolute; inset:-40% -40% auto -40%; height:120%; pointer-events:none; filter:blur(28px); opacity:.6; background:radial-gradient(400px 140px at 20% 0%, color-mix(in oklab,var(--acc) 35%, transparent), transparent), radial-gradient(400px 140px at 80% 0%, color-mix(in oklab,var(--acc2) 35%, transparent), transparent)}
+    .brand{display:flex; align-items:center; gap:12px}
+    .logo{display:grid; place-items:center; width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg, var(--acc), var(--acc2)); box-shadow:0 8px 22px rgba(0,0,0,.35)}
+    .logo svg{filter: drop-shadow(0 2px 6px rgba(0,0,0,.45));}
+    .title{font-size:20px; font-weight:700; letter-spacing:.4px}
+    .subtitle{font-size:12px; color:var(--muted)}
+    .eq{display:flex; gap:3px; align-items:flex-end; margin-left:auto}
+    .bar{width:3px; height:12px; background:linear-gradient(180deg, var(--acc), var(--acc2)); border-radius:2px; animation:beat 1.2s infinite ease-in-out; box-shadow:0 0 12px color-mix(in oklab, var(--acc) 40%, transparent)}
+    .bar:nth-child(2){animation-delay:.1s} .bar:nth-child(3){animation-delay:.2s} .bar:nth-child(4){animation-delay:.3s} .bar:nth-child(5){animation-delay:.4s}
+    @keyframes beat{0%,100%{height:8px} 50%{height:22px}}
+
+    .controls{display:grid; gap:12px; margin-top:14px}
+    @media(min-width:900px){ .controls{grid-template-columns:1fr auto auto auto auto auto auto; align-items:center} }
+    .field{position:relative}
+    .input{width:100%; background:color-mix(in oklab, var(--card) 92%, black); border:1px solid color-mix(in oklab, var(--acc) 12%, #202744); border-radius:12px; padding:12px 14px; outline:none}
+    .input:focus{box-shadow:0 0 0 2px color-mix(in oklab, var(--acc) 65%, transparent)}
+    .ghostbtn{padding:10px 12px; border-radius:12px; border:1px solid color-mix(in oklab, var(--acc) 25%, #2a325b); background:linear-gradient(180deg, color-mix(in oklab, var(--card) 90%, #000) 0%, var(--card) 100%); cursor:pointer}
+    .ghostbtn:hover{transform:translateY(-1px)}
+    .pill{display:inline-flex; gap:8px; align-items:center; padding:8px 10px; border-radius:999px; background:linear-gradient(180deg,#0d1430,#0b0f25); border:1px solid #1e2450; font-size:12px}
+
+    .suggest{position:absolute; inset:auto 0 0 0; transform:translateY(4px); background:var(--card); border:1px solid #24305f; border-radius:12px; padding:6px; box-shadow:0 10px 26px rgba(0,0,0,.35); z-index:20; display:none}
+    .suggest button{display:block; width:100%; text-align:left; background:transparent; border:0; padding:8px 10px; border-radius:8px; cursor:pointer}
+    .suggest button:hover{background:rgba(255,255,255,.05)}
+
+    .grid{display:grid; gap:16px; margin-top:16px}
+    @media(min-width:1100px){ .grid{grid-template-columns: 3fr 2fr} }
+    .card{background:var(--card); border:1px solid #202744; border-radius:var(--radius); box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    .card .hd{display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border-bottom:1px dashed #25305a; font-weight:600}
+    .card .bd{padding:14px 16px}
+    .meta{display:flex; gap:8px; flex-wrap:wrap}
+
+    .list{display:grid; gap:8px}
+    .row{display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:start; padding:8px; border-radius:12px; background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01))}
+    .row small{color:var(--muted)} .row .actions{display:flex; gap:6px}
+
+    .tag{font-size:11px; padding:2px 8px; border:1px solid #2a3566; border-radius:999px; color:#cde7ff} .tagBtn{cursor:pointer}
+    .syns,.ants,.sim{display:flex; gap:6px; flex-wrap:wrap}
+    textarea.input{min-height:84px; resize:vertical}
+
+    .answers{display:flex; gap:6px; flex-wrap:wrap}
+    .btn{padding:10px 12px; border-radius:12px; border:0; cursor:pointer; font-weight:600; color:#061020}
+    .btn.ok{background:linear-gradient(180deg, var(--ok), color-mix(in oklab, var(--ok) 70%, #2a2))}
+    .btn.warn{background:linear-gradient(180deg, var(--warn), color-mix(in oklab, var(--warn) 70%, #aa5))}
+    .btn.bad{background:linear-gradient(180deg, var(--bad), color-mix(in oklab, var(--bad) 70%, #a55))}
+    .btn.ghost{background:transparent; color:#cde7ff; border:1px solid #2a3566}
+
+    .muted{color:var(--muted)} .flex{display:flex; gap:10px; align-items:center}
+    .space{height:8px} .right{margin-left:auto} .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
+
+    /* modal */
+    .modal{position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,20,.55); backdrop-filter: blur(2px); z-index:50}
+    .modal .panel{width:min(900px,92vw); max-height:86vh; overflow:auto; background:var(--card); border:1px solid #233; border-radius:18px; box-shadow:0 14px 40px rgba(0,0,0,.5); padding:16px}
+    canvas{width:100%; height:100px; display:block}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <div class="flex" style="justify-content:space-between; align-items:center; gap:12px">
+        <div class="brand">
+          <div class="logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" xmlns="http://www.w3.org/2000/svg"><path d="M3 18V6l9 6 9-6v12l-9-6-9 6z" opacity=".7"/></svg></div>
+          <div><div class="title">word simp <span class="tag">v1.2</span></div><div class="subtitle">英語学習・フラッシュカード・オートフィル｜音楽ステージUI</div></div>
+        </div>
+        <div class="eq" aria-hidden="true"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+      </div>
+
+      <div class="controls">
+        <div class="field">
+          <input id="search" class="input" placeholder="単語を入力（Enterで即追加／例: resilient, monopoly, reckon）" autocomplete="off"/>
+          <div id="suggest" class="suggest" role="listbox" aria-label="候補"></div>
+        </div>
+        <button id="addBtn" class="ghostbtn">＋ 追加</button>
+        <button id="batchBtn" class="ghostbtn">↯ バッチ追加</button>
+        <button id="extractBtn" class="ghostbtn">✂ 文章から抽出</button>
+        <button id="testBtn" class="ghostbtn">▶ レビュー</button>
+        <div class="pill"><span>今日のレビュー</span><strong id="dueCount">0</strong></div>
+        <label class="pill" title="オフラインやAPI失敗時は自動で手入力モードになります"><input id="manualToggle" type="checkbox"/> 手入力</label>
+      </div>
+    </section>
+
+    <section class="grid" aria-label="main">
+      <article class="card" aria-labelledby="deck-h">
+        <div class="hd">
+          <div id="deck-h">学習デッキ</div>
+          <div class="meta">
+            <label class="pill">タグ絞り込み <input id="tagFilter" class="input" style="width:160px" placeholder="#business, #toeic"></label>
+            <label class="pill">新規上限 <input id="newLimit" class="input" type="number" min="1" max="50" value="15" style="width:68px"></label>
+            <button id="exportBtn" class="ghostbtn">↥ エクスポート</button>
+            <label class="ghostbtn" style="cursor:pointer">↧ インポート<input id="import" type="file" accept="application/json" class="sr"></label>
+            <button id="clearBtn" class="ghostbtn" title="全削除">🧺 クリア</button>
+          </div>
+        </div>
+        <div id="deck" class="bd list" aria-live="polite"></div>
+      </article>
+
+      <aside class="card" aria-labelledby="info-h">
+        <div class="hd"><div id="info-h">選択中の単語</div></div>
+        <div class="bd" id="detail">
+          <p class="muted">入力→Enterで即追加。<br>必要に応じて自動で定義・品詞・類義語・対義語・同レベル語を取得。オフライン時は手入力編集できます。</p>
+          <div class="space"></div>
+          <div class="meta"><span class="tag">⌘K 検索</span><span class="tag">⌘S 保存</span><span class="tag">T 発音</span></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card" aria-labelledby="test-h" style="margin-top:16px">
+      <div class="hd"><div id="test-h">レビュー（SM‑2 SRS）</div>
+        <div class="meta">
+          <label class="pill">モード
+            <select id="modeSelect" class="input" style="width:140px">
+              <option value="typing">タイプ入力</option>
+              <option value="mcq">4択</option>
+              <option value="listening">リスニング</option>
+            </select>
+          </label>
+          <label class="pill"><input id="modeReverse" type="checkbox"> 定義→単語（逆向き）</label>
+          <label class="pill"><input id="suspendLeech" type="checkbox" checked> リーチ（躓き語）を出題停止</label>
+        </div>
+      </div>
+      <div class="bd" id="testArea"><p class="muted">「レビュー」を押すと、期限到来カードから出題します。モードは右上から選べます。</p></div>
+    </section>
+
+    <section class="card" aria-labelledby="dash-h" style="margin-top:16px">
+      <div class="hd"><div id="dash-h">進捗ダッシュボード</div></div>
+      <div class="bd">
+        <div class="meta"><span class="tag">過去14日</span><span class="tag">レビュー数/新規追加/正答率</span></div>
+        <canvas id="chart"></canvas>
+      </div>
+    </section>
+
+    <footer class="muted" style="margin-top:16px; text-align:center">Made with plain JS · データは <code>localStorage</code> に保存 · 語彙は <a href="https://api.datamuse.com/" target="_blank" rel="noreferrer">Datamuse</a> を使用（無料・APIキー不要）</footer>
+  </div>
+
+  <!-- Batch Add Modal -->
+  <div id="batchModal" class="modal" role="dialog" aria-modal="true" aria-label="バッチ追加">
+    <div class="panel">
+      <div class="hd" style="display:flex;justify-content:space-between;align-items:center"><div>バッチ追加</div><button id="batchClose" class="ghostbtn">閉じる</button></div>
+      <div class="bd">
+        <p class="muted">形式は自由：<code>word</code> / <code>word - definition</code> / <code>word\tdefinition\tpos\ttag1,tag2</code> など。1行1語。重複は自動マージ。</p>
+        <textarea id="batchInput" class="input" placeholder="例:\nresilient - able to recover quickly\nmonopoly\trestrained market power\tn\t#economics,#toeic"></textarea>
+        <div class="space"></div>
+        <div class="meta">
+          <label class="pill"><input type="checkbox" id="batchManual"> 追加後は手入力編集のみ（オートフィルしない）</label>
+          <button id="batchRun" class="ghostbtn">＋ 一括追加</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Extract Modal -->
+  <div id="extractModal" class="modal" role="dialog" aria-modal="true" aria-label="文章から抽出">
+    <div class="panel">
+      <div class="hd" style="display:flex;justify-content:space-between;align-items:center"><div>文章から単語抽出</div><button id="extractClose" class="ghostbtn">閉じる</button></div>
+      <div class="bd">
+        <p class="muted">英語テキストを貼り付け→既知語を除き、出現頻度順に候補を表示します。</p>
+        <textarea id="extractInput" class="input" placeholder="Paste English article text here..."></textarea>
+        <div class="space"></div>
+        <div id="extractList" class="list"></div>
+        <div class="space"></div>
+        <div class="meta"><button id="extractRun" class="ghostbtn">抽出</button><button id="extractAddAll" class="ghostbtn">全部追加</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // ===== Utilities =====
+  const $ = s=>document.querySelector(s); const $$ = s=>Array.from(document.querySelectorAll(s));
+  const el = (t,cls,txt)=>Object.assign(document.createElement(t),{className:cls||'',textContent:txt||''});
+  const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+  const debounce=(fn,d=200)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),d)}};
+  const todayKey = ()=> new Date().toISOString().slice(0,10);
+  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+
+  // ===== Storage =====
+  const STORE_KEY='wordSimp.deck.v1.2';
+  let deck = JSON.parse(localStorage.getItem(STORE_KEY)||'[]');
+  const persist=()=>localStorage.setItem(STORE_KEY, JSON.stringify(deck));
+  const PREF_KEY='wordSimp.prefs.v1';
+  let prefs = Object.assign({ newLimit:15, suspendLeech:true, mode:'typing' }, JSON.parse(localStorage.getItem(PREF_KEY)||'{}'));
+  const savePrefs=()=>localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+  const LOG_KEY='wordSimp.log.v1'; let logs = JSON.parse(localStorage.getItem(LOG_KEY)||'[]'); const log=(obj)=>{ logs.push(Object.assign({ts:Date.now()},obj)); localStorage.setItem(LOG_KEY, JSON.stringify(logs)); drawChart(); };
+
+  // ===== Datamuse cache =====
+  const CACHE_KEY='wordSimp.cache.dm.v1'; let DM_CACHE=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');
+  const putCache=(k,v)=>{ DM_CACHE[k]={v,ts:Date.now()}; localStorage.setItem(CACHE_KEY, JSON.stringify(DM_CACHE)); };
+  async function dm(url){ const ttl=7*24*3600*1000; const c=DM_CACHE[url]; if(c && Date.now()-c.ts<ttl) return c.v; const r=await fetch(url); const j=await r.json(); putCache(url,j); return j; }
+  const DM={ sug:q=>dm(`https://api.datamuse.com/sug?s=${encodeURIComponent(q)}&max=8`), defs:w=>dm(`https://api.datamuse.com/words?sp=${encodeURIComponent(w)}&md=dpfs&max=1`), syn:w=>dm(`https://api.datamuse.com/words?rel_syn=${encodeURIComponent(w)}&md=f&max=12`), ant:w=>dm(`https://api.datamuse.com/words?rel_ant=${encodeURIComponent(w)}&md=f&max=12`), sim:w=>dm(`https://api.datamuse.com/words?ml=${encodeURIComponent(w)}&md=f&max=12`), trg:w=>dm(`https://api.datamuse.com/words?rel_trg=${encodeURIComponent(w)}&max=12`) };
+
+  // ===== Speech =====
+  const speak=t=>{ try{ const u=new SpeechSynthesisUtterance(t); u.lang='en-US'; speechSynthesis.speak(u); }catch(e){} };
+
+  // ===== Suggest =====
+  const suggestBox=$('#suggest'); const search=$('#search');
+  search.addEventListener('input', debounce(async e=>{ const q=e.target.value.trim(); suggestBox.innerHTML=''; suggestBox.style.display=q?'block':'none'; if(!q) return; try{ const items=await DM.sug(q); for(const it of items){ const b=el('button','',it.word); b.onclick=()=>{ search.value=it.word; suggestBox.style.display='none'; addAndEnrich(it.word); }; suggestBox.appendChild(b);} }catch{} }));
+  document.addEventListener('click',e=>{ if(!suggestBox.contains(e.target) && e.target!==search) suggestBox.style.display='none'; });
+
+  // ===== Deck UI =====
+  const deckEl=$('#deck'); const tagFilter=$('#tagFilter'); const newLimitInput=$('#newLimit'); newLimitInput.value=prefs.newLimit; $('#suspendLeech').checked=prefs.suspendLeech; $('#modeSelect').value=prefs.mode;
+
+  function renderDeck(){
+    deckEl.innerHTML='';
+    const q=(tagFilter.value||'').trim().toLowerCase();
+    const list=q? deck.filter(c=> (c.tags||[]).some(t=>(`#${t}`).toLowerCase().includes(q.replace(/\s/g,'')))) : deck;
+    if(list.length===0){ deckEl.innerHTML='<p class="muted">カードがありません。検索欄から追加、または「↯ バッチ追加」「✂ 文章から抽出」をお試しください。</p>'; return; }
+    const now=Date.now();
+    for(const card of list){
+      const row=el('div','row'); const left=el('div');
+      const w=el('div','big',card.word); w.style.fontWeight='700';
+      const meta=el('div','meta');
+      if(card.pos) meta.append(el('span','tag', card.pos.toUpperCase()));
+      meta.append(el('span','tag', `復習: ${new Date(card.due||now).toLocaleDateString()}`));
+      if(card.score!=null) meta.append(el('span','tag', `難度:${card.score}`));
+      if(card.leech) meta.append(el('span','tag', 'LEECH'));
+      (card.tags||[]).slice(0,4).forEach(t=>{ const b=el('span','tag tagBtn', `#${t}`); b.title='このタグで絞り込み'; b.onclick=()=>{ tagFilter.value=`#${t}`; renderDeck(); }; meta.append(b); });
+      left.append(w, meta, el('small','', card.def?.slice(0,120)||''));
+      const right=el('div','actions');
+      const sp=el('button','ghostbtn','🔊'); sp.title='発音 (T)'; sp.onclick=()=>speak(card.word);
+      const open=el('button','ghostbtn','詳細'); open.onclick=()=>showWord(card.word);
+      const del=el('button','ghostbtn','削除'); del.onclick=()=>{ deck=deck.filter(x=>x.id!==card.id); persist(); renderDeck(); updateDue(); };
+      right.append(sp,open,del); row.append(left,right); deckEl.append(row);
+    }
+  }
+
+  // ===== Detail view/edit =====
+  const detail=$('#detail');
+  function editForm(card){
+    const def=card.def||''; const pos=(card.pos||'').toLowerCase(); const notes=card.notes||''; const tags=(card.tags||[]).join(',');
+    detail.innerHTML=`
+      <div class="flex" style="justify-content:space-between"><div class="big">${card.word}</div>
+        <div class="meta"><span class="tag">${pos?pos.toUpperCase():'POS'}</span>${card.freq?`<span class=tag>freq:${card.freq}</span>`:''}${card.manual?'<span class=tag>手入力</span>':''}</div></div>
+      <label>定義<textarea id="defEdit" class="input" placeholder="定義を入力…">${def.replace(/</g,'&lt;')}</textarea></label>
+      <div class="space"></div>
+      <label>品詞<select id="posEdit" class="input"><option value="">（未指定）</option><option value="n" ${pos==='n'?'selected':''}>名詞</option><option value="v" ${pos==='v'?'selected':''}>動詞</option><option value="adj" ${pos==='adj'?'selected':''}>形容詞</option><option value="adv" ${pos==='adv'?'selected':''}>副詞</option></select></label>
+      <div class="space"></div>
+      <label>タグ（カンマ区切り）<input id="tagsEdit" class="input" value="${tags}"></label>
+      <div class="space"></div>
+      <label>メモ/例文<textarea id="notesEdit" class="input" placeholder="例: He is resilient under pressure.">${notes.replace(/</g,'&lt;')}</textarea></label>
+      <div class="space"></div>
+      <div class="meta"><button id="saveEdit" class="ghostbtn">💾 保存</button><button id="enrichBtn" class="ghostbtn">🔎 オートフィル</button><button id="speakBtn" class="ghostbtn">🔊 発音</button></div>
+      <div class="space"></div>
+      <div id="autoInfo"></div>
+    `;
+    $('#speakBtn').onclick=()=>speak(card.word);
+    $('#saveEdit').onclick=()=>{ card.def=$('#defEdit').value.trim(); card.pos=$('#posEdit').value; card.manual=true; card.notes=$('#notesEdit').value.trim(); card.tags=($('#tagsEdit').value||'').split(',').map(s=>s.trim().replace(/^#/, '')).filter(Boolean); persist(); renderDeck(); };
+    $('#enrichBtn').onclick=()=>enrich(card.word, card, true);
+  }
+
+  async function showWord(word){ const card=deck.find(x=>x.word===word); if(!card){ return addAndEnrich(word); } editForm(card); try{ await enrich(word, card, false); }catch{} }
+
+  function ensureCard(word){ word=(word||'').trim(); if(!word) return null; let c=deck.find(x=>x.word===word); if(!c){ c={ id:crypto.randomUUID(), word, def:'', pos:'', score:null, freq:'', notes:'', tags:[], reps:0, interval:0, eFactor:2.5, due:Date.now(), leech:false, lapses:0, streak:0, addedDay: todayKey() }; deck.unshift(c); persist(); renderDeck(); updateDue(); log({type:'new'}); } return c; }
+
+  async function enrich(word, card, showAuto){
+    try{
+      const [defs,syn,ant,sim,trg]=await Promise.all([DM.defs(word),DM.syn(word),DM.ant(word),DM.sim(word),DM.trg(word)]);
+      const base=defs[0]||{}; let pos=(base.tags||[]).find(t=>['n','v','adj','adv'].includes(t))||''; const freq=(base.tags||[]).find(t=>t.startsWith('f:'))?.slice(2)||''; const def=(base.defs?.[0]||'').split('\t')[1]||''; const score=base.score;
+      if(!card.def && def) card.def=def; if(!card.pos && pos) card.pos=pos; card.freq=freq||card.freq; card.score=score??card.score; persist(); renderDeck();
+      if(showAuto){ const mk=a=>a.map(x=>`<span class="tag">${x.word}</span>`).join(' '); $('#autoInfo').innerHTML=`<div><small class="muted">類義語</small><div class="syns">${mk(syn)}</div></div><div class="space"></div><div><small class="muted">対義語</small><div class="ants">${mk(ant)}</div></div><div class="space"></div><div><small class="muted">同レベル/関連</small><div class="sim">${mk(sim.concat(trg||[]))}</div></div>`; }
+      return {syn,ant,sim,trg};
+    }catch(e){ if(showAuto) alert('オートフィルに失敗（オフライン/ネットワーク）。手入力で保存してください。'); return {syn:[],ant:[],sim:[],trg:[]}; }
+  }
+
+  async function addAndEnrich(word){ const manual=$('#manualToggle').checked; const card=ensureCard(word); if(!card) return; editForm(card); if(!manual) await enrich(word, card, true); }
+
+  // ===== Test (SM-2 + modes) =====
+  let queue=[]; const testArea=$('#testArea'); const reverseChk=$('#modeReverse'); const modeSel=$('#modeSelect'); const suspendLeech=$('#suspendLeech');
+  function updateDue(){ const now=Date.now(); $('#dueCount').textContent=deck.filter(c=>c.due<=now && (!suspendLeech.checked || !c.leech)).length; }
+
+  function startTest(){
+    const now=Date.now();
+    const due=deck.filter(c=>c.due<=now && (!suspendLeech.checked || !c.leech));
+    const unseen=deck.filter(c=>c.reps===0 && (!suspendLeech.checked || !c.leech));
+    const cap=clamp(parseInt(newLimitInput.value||prefs.newLimit,10),1,50); prefs.newLimit=cap; savePrefs();
+    queue = due.concat(unseen.slice(0, cap));
+    if(queue.length===0){ testArea.innerHTML='<p class="muted">本日の出題はありません。新規を追加するか、上限を上げてください。</p>'; return; }
+    nextCard();
+  }
+
+  async function nextCard(){ const card=queue.shift(); if(!card){ testArea.innerHTML='<p class="muted">レビュー完了！✨</p>'; updateDue(); return; } testArea.innerHTML=''; const mode=modeSel.value; const askDef=!reverseChk.checked; const wrap=document.createElement('div'); wrap.style.display='grid'; wrap.style.gap='14px';
+    if(mode==='typing') await typingItem(card, askDef, wrap); else if(mode==='mcq') await mcqItem(card, askDef, wrap); else await listeningItem(card, askDef, wrap); testArea.append(wrap); }
+
+  function commonGrader(card, q){ // SM-2 simplified + leech
+    if(q<3){ card.reps=0; card.interval=1; card.lapses=(card.lapses||0)+1; if(card.lapses>=4){ card.leech=true; } }
+    else{ card.reps=(card.reps||0)+1; card.streak=(card.streak||0)+1; if(card.reps===1) card.interval=1; else if(card.reps===2) card.interval=6; else card.interval=Math.round((card.interval||1)*(card.eFactor||2.5)); card.eFactor=Math.max(1.3,(card.eFactor||2.5)+(0.1-(5-q)*(0.08+(5-q)*0.02))); if(q>=4 && card.leech && card.lapses>=4) { card.lapses-=1; if(card.lapses<4) card.leech=false; } }
+    const days=Math.max(1, card.interval||1); card.due=Date.now()+days*24*3600*1000; persist(); updateDue(); log({type:'review', q}); nextCard(); }
+
+  async function typingItem(card, askDef, wrap){
+    const prompt=el('div','prompt'); const input=Object.assign(el('input','input'),{placeholder:'答えを入力…'}); const reveal=el('button','btn ghost','答えを見る'); const judge=el('div','answers'); judge.style.display='none';
+    prompt.innerHTML = askDef ? `単語: <b style="font-size:22px">${card.word}</b>` : `定義: <i>${card.def||'(定義なし)'}</i>`;
+    function showAnswer(){ judge.style.display='flex'; const ans=el('div','muted'); ans.innerHTML=askDef?`定義: <i>${card.def||'(定義なし)'}</i>`:`単語: <b>${card.word}</b>`; wrap.append(ans); }
+    reveal.onclick=showAnswer; input.addEventListener('keydown', e=>{ if(e.key==='Enter') showAnswer(); });
+    const again=el('button','btn bad','Again'), hard=el('button','btn warn','Hard'), good=el('button','btn ok','Good'), easy=el('button','btn ok','Easy');
+    again.onclick=()=>commonGrader(card,1); hard.onclick=()=>commonGrader(card,3); good.onclick=()=>commonGrader(card,4); easy.onclick=()=>commonGrader(card,5);
+    const speakBtn=el('button','ghostbtn','🔊 発音'); speakBtn.onclick=()=>speak(card.word);
+    wrap.append(prompt,input,reveal,judge,again,hard,good,easy,speakBtn);
+  }
+
+  async function mcqItem(card, askDef, wrap){
+    const auto=await enrich(card.word, card, false); const choices=new Set([card.word]);
+    const pool=[...(auto.syn||[]), ...(auto.sim||[]), ...(auto.trg||[])].map(x=>x.word).filter(Boolean);
+    while(choices.size<4 && pool.length){ const i=Math.floor(Math.random()*pool.length); choices.add(pool.splice(i,1)[0]); }
+    while(choices.size<4){ // fallback
+      const fallback=['adequate','coherent','novel','pledge','thrive','scarce','equity','viable','tangent','prudent']; choices.add(fallback[Math.floor(Math.random()*fallback.length)]); }
+    const items=[...choices]; for(let i=items.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [items[i],items[j]]=[items[j],items[i]]; }
+    const prompt=el('div','prompt'); prompt.innerHTML= askDef ? `定義に当てはまる語を選べ: <i>${card.def||'(定義なし)'}</i>` : `語に最も近い定義を選べ: <b style="font-size:22px">${card.word}</b>`;
+    const opts=el('div','answers');
+    if(askDef){ items.forEach(w=>{ const b=el('button','btn ghost',w); b.onclick=()=>commonGrader(card, w===card.word?5:1); opts.append(b); }); }
+    else{ // show 4 defs
+      const getDef=async(w)=>{ const d=await DM.defs(w); const base=d[0]||{}; return (base.defs?.[0]||'').split('\t')[1]||w; };
+      const defs=await Promise.all(items.map(getDef)); items.forEach((w,i)=>{ const b=el('button','btn ghost',defs[i]); b.onclick=()=>commonGrader(card, w===card.word?5:1); opts.append(b); });
+    }
+    const speakBtn=el('button','ghostbtn','🔊 発音'); speakBtn.onclick=()=>speak(card.word);
+    wrap.append(prompt,opts,speakBtn);
+  }
+
+  async function listeningItem(card, askDef, wrap){
+    const prompt=el('div','prompt','音声を聞いて解答'); const play=el('button','ghostbtn','▶ 再生'); play.onclick=()=>speak(askDef?card.word:(card.def||'definition'));
+    const input=Object.assign(el('input','input'),{placeholder: askDef? '聞こえた単語を入力…':'聞こえた定義に合う単語…'});
+    const reveal=el('button','btn ghost','答えを見る'); const judge=el('div','answers'); judge.style.display='none';
+    function showAnswer(){ judge.style.display='flex'; const ans=el('div','muted'); ans.innerHTML= askDef? `定義: <i>${card.def||'(定義なし)'}</i>`:`単語: <b>${card.word}</b>`; wrap.append(ans); }
+    reveal.onclick=showAnswer; input.addEventListener('keydown', e=>{ if(e.key==='Enter') showAnswer(); });
+    const again=el('button','btn bad','Again'), hard=el('button','btn warn','Hard'), good=el('button','btn ok','Good'), easy=el('button','btn ok','Easy');
+    again.onclick=()=>commonGrader(card,1); hard.onclick=()=>commonGrader(card,3); good.onclick=()=>commonGrader(card,4); easy.onclick=()=>commonGrader(card,5);
+    wrap.append(prompt,play,input,reveal,judge,again,hard,good,easy);
+    play.click();
+  }
+
+  // ===== Batch Add =====
+  const batchModal=$('#batchModal'); const batchInput=$('#batchInput');
+  function openBatch(){ batchModal.style.display='grid'; batchInput.focus(); }
+  function closeBatch(){ batchModal.style.display='none'; }
+  function parseLine(line){ // return {word,def,pos,tags[]}
+    line=line.trim(); if(!line) return null; let word='', def='', pos='', tags=[];
+    if(line.includes('\t')){ const [w,d,p,t] = line.split('\t'); word=w?.trim(); def=(d||'').trim(); pos=(p||'').trim(); tags=(t||'').split(',').map(s=>s.trim().replace(/^#/, '')); }
+    else if(line.includes(' - ')){ const [w,d]=line.split(' - '); word=w.trim(); def=(d||'').trim(); }
+    else { word=line.split(/[ ,;]/)[0].trim(); }
+    return {word,def,pos,tags};
+  }
+  async function runBatch(){ const manual=$('#batchManual').checked; const lines=batchInput.value.split(/\n+/); for(const ln of lines){ const it=parseLine(ln); if(!it || !it.word) continue; const c=ensureCard(it.word); if(it.def) c.def=it.def; if(it.pos) c.pos=it.pos; if(it.tags?.length) c.tags=[...(c.tags||[]), ...it.tags.filter(t=>!(c.tags||[]).includes(t))]; persist(); if(!manual) await enrich(it.word, c, false); } renderDeck(); closeBatch(); }
+
+  // ===== Extract from text =====
+  const extractModal=$('#extractModal'); const extractInput=$('#extractInput'); const extractList=$('#extractList');
+  const STOP=new Set('a,an,the,and,or,for,nor,but,so,of,to,in,on,at,as,by,with,from,about,into,over,after,before,between,through,during,without,above,below,up,down,off,near,is,am,are,was,were,be,been,being,that,which,who,whom,whose,what,when,where,why,how,this,these,those,it,its,he,she,they,we,you,i,me,him,her,them,us,your,my,our,their'.split(','));
+  function extractWords(txt){ const m=txt.toLowerCase().match(/[a-z][a-z\-']+/g)||[]; const known=new Set(deck.map(d=>d.word.toLowerCase())); const freq={}; for(const w of m){ if(STOP.has(w)) continue; if(known.has(w)) continue; freq[w]=(freq[w]||0)+1; } return Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,200); }
+  function renderExtract(list){ extractList.innerHTML=''; if(list.length===0){ extractList.innerHTML='<p class="muted">候補がありません。</p>'; return; } for(const [w,c] of list){ const row=el('div','row'); row.append(el('div','',`${w} `), el('small','muted',`x${c}`)); const btn=el('button','ghostbtn','＋'); btn.onclick=()=>addAndEnrich(w); row.append(el('div')); row.lastChild.append(btn); extractList.append(row); } }
+  function runExtract(){ const list=extractWords(extractInput.value||''); renderExtract(list); }
+  function addAllExtract(){ const list=extractWords(extractInput.value||''); list.forEach(([w])=>ensureCard(w)); persist(); renderDeck(); }
+
+  // ===== Export / Import / Clear =====
+  $('#exportBtn').onclick=()=>{ const blob=new Blob([JSON.stringify(deck,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='word-simp-deck.json'; a.click(); };
+  $('#import').addEventListener('change', async e=>{ const f=e.target.files?.[0]; if(!f) return; try{ const data=JSON.parse(await f.text()); if(Array.isArray(data)){ const id=()=>crypto.randomUUID(); const map=new Map(deck.map(x=>[x.word,x])); for(const c of data){ const merged=Object.assign({}, c, { id: c.id||id(), tags: (c.tags||[]).map(t=>String(t)) }); map.set(merged.word, Object.assign(map.get(merged.word)||{}, merged)); } deck=Array.from(map.values()); persist(); renderDeck(); updateDue(); } }catch{ alert('JSONの形式が不正です'); } });
+  $('#clearBtn').onclick=()=>{ if(confirm('本当に全カードを削除しますか？')){ deck=[]; persist(); renderDeck(); updateDue(); }};
+
+  // ===== Dashboard minimal chart =====
+  function drawChart(){ const cvs=$('#chart'); const ctx=cvs.getContext('2d'); const W=cvs.width=cvs.clientWidth*2; const H=cvs.height=180; ctx.clearRect(0,0,W,H); const days=14; const end=new Date(); const bins=[]; for(let i=days-1;i>=0;i--){ const d=new Date(); d.setDate(end.getDate()-i); const k=d.toISOString().slice(0,10); const items=logs.filter(x=>new Date(x.ts).toISOString().slice(0,10)===k); const rev=items.filter(x=>x.type==='review').length; const add=items.filter(x=>x.type==='new').length; const ok=items.filter(x=>x.type==='review' && x.q>=4).length; const rate=rev? ok/rev : 0; bins.push({k,rev,add,rate}); }
+    const max=Math.max(1,...bins.map(b=>b.rev)); const barW=W/(days*3);
+    bins.forEach((b,i)=>{ const x=i*barW*3+barW*0.5; const hR=b.rev/max*140; const hA=b.add/Math.max(1,...bins.map(b=>b.add))*120; ctx.fillStyle='rgba(124,219,255,.9)'; ctx.fillRect(x,H-20-hR,barW, hR); ctx.fillStyle='rgba(179,136,255,.9)'; ctx.fillRect(x+barW+2, H-20-hA, barW, hA); ctx.fillStyle='rgba(255,255,255,.15)'; ctx.fillRect(x+barW*2+4, H-20-100*b.rate, barW/4, 100*b.rate); });
+    ctx.fillStyle='rgba(255,255,255,.4)'; ctx.fillText('薄: 正答率, 水: レビュー数, 紫: 新規追加', 8, 14);
+  }
+
+  // ===== Wire events =====
+  tagFilter.addEventListener('input', debounce(renderDeck, 120));
+  newLimitInput.addEventListener('change', ()=>{ prefs.newLimit=clamp(parseInt(newLimitInput.value,10)||15,1,50); savePrefs(); });
+  $('#modeSelect').addEventListener('change', e=>{ prefs.mode=e.target.value; savePrefs(); });
+  $('#suspendLeech').addEventListener('change', ()=>{ prefs.suspendLeech=$('#suspendLeech').checked; savePrefs(); updateDue(); });
+
+  document.addEventListener('keydown', e=>{ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); search.focus(); } if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){ e.preventDefault(); persist(); } if(e.key.toLowerCase()==='t'){ speak(search.value||''); } });
+  search.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); addAndEnrich(search.value); search.select(); }});
+  $('#addBtn').onclick=()=>{ addAndEnrich(search.value); search.focus(); };
+  $('#testBtn').onclick=startTest;
+  $('#batchBtn').onclick=openBatch; $('#batchClose').onclick=closeBatch; $('#batchRun').onclick=runBatch;
+  $('#extractBtn').onclick=()=>{ extractModal.style.display='grid'; extractInput.focus(); }; $('#extractClose').onclick=()=>{ extractModal.style.display='none'; }; $('#extractRun').onclick=runExtract; $('#extractAddAll').onclick=addAllExtract;
+
+  // ===== Initial paint =====
+  renderDeck(); updateDue(); drawChart();
+  (async()=>{ if(deck.length===0){ for(const w of ['resilient','monopoly','reckon']){ await addAndEnrich(w); await sleep(120);} } })();
+  </script>
+</body>
+</html>
